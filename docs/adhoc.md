@@ -241,3 +241,38 @@ ends its session and shows the same "HOST EXITED THE GAME" prompt; one that
 finds its own slot in the host's dropped mask (it was away too long but is
 still here) shows "YOU WERE DROPPED FROM THE RACE".  Both keep the
 full-screen view and the paused race under the prompt until MAIN MENU.
+
+## Fix: DESYNC in the character select on real PSPs (2026-12-01)
+
+**Symptom.** On two PSP-3000s with v1.7, every session ended a few seconds
+after the host's OK, in the character select, with the desync prompt.  Both
+logs showed:
+
+```
+net: DESYNC at frame 30: ours 8EB39809, slot 1 10ABFE68 -- differs in: players gamestate
+```
+
+**Cause.** Not a simulation divergence: the RNG seed (`748E`), the timers and
+the menu were identical on both machines.  One PSP had played a
+single-player race before hosting, so `gPlayers[]` still held that race's
+positions and `gRaceState` was 6 (`RACE_DONE`), while the freshly booted one
+held zeros.  The menus never read that state and `setup_race` rebuilds it,
+but the lockstep checksum covers it (`players` and `gamestate` parts), so the
+two sums differed from frame 0.  The PPSSPP tests never hit it because every
+instance started from a fresh boot.  The mismatch at frame 0 itself went
+unreported because `sLastReported[]` started at 0, the first check frame.
+
+**Fix** (`src/port/net/lockstep.c`, `src/cpu_vehicles_camera_path.c`):
+
+- `session_begin()` calls `reset_stale_race_state()` on every machine in the
+  same lockstep frame: `gPlayers`, the bomb karts, `gCourseTimer`,
+  `gRaceState`, `gPlayerWinningIndex`, lap counts, ranks and the position
+  table go back to their fresh-boot values, the state the PPSSPP tests ran
+  from.
+- `sLastReported[]` starts at `~0`, so a mismatch at check frame 0 is reported
+  too.
+
+**Verified** on two real PSP-3000s (custom firmware): two sessions with the
+host and the joiner swapped, several races and modes, the joiner having
+raced alone before: 0 DESYNC lines in either log; stalls of a few ms.
+Full report: [real-psp-adhoc-fix.md](real-psp-adhoc-fix.md).

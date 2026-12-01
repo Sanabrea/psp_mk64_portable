@@ -535,7 +535,7 @@ static void session_reset(void) {
     memset(sIds, 0, sizeof(sIds));
     for (i = 0; i < 16; i++) sMyCheck[i].frame = ~0u;
     for (s = 0; s < NET_MAX_PLAYERS; s++) {
-        sLastReported[s] = 0; sDropFrame[s] = 0;
+        sLastReported[s] = ~0u; sDropFrame[s] = 0; /* ~0: a mismatch at check frame 0 is reported too */
         for (i = 0; i < INPUT_DELAY; i++) store_input(s, (u32) i, &neutral); /* nobody's input exists for the first frames */
     }
 }
@@ -544,7 +544,31 @@ static void session_reset(void) {
  * inside a game iteration (the menu update), so the iteration's frame_end
  * must not count it: frame 0 begins with the next iteration's frame_begin. */
 static int sBeganMidIteration;
+/* Race state left over from races this console played before the session
+ * (a single-player race, an earlier session) differs between the PSPs, while
+ * a freshly booted one holds zeros.  The menus do not use it, setup_race
+ * rebuilds it, but the state checksum covers it: on real PSPs where one
+ * console had raced before, every session reported a DESYNC at frame 30 in
+ * the character select ("differs in: players gamestate").  Put both machines
+ * back to the fresh-boot values, the state the PPSSPP tests ran from. */
+static void reset_stale_race_state(void) {
+    extern s32 gLapCountByPlayerId[]; extern s32 gGPCurrentRaceRankByPlayerId[]; extern s16 gPlayerPositionLUT[];
+    extern s32 gPlayerWinningIndex;
+    extern void port_bomb_net_reset(void);
+    int k;
+    memset(gPlayers, 0, sizeof(Player) * NUM_PLAYERS); /* gPlayers is declared without a size here */
+    port_bomb_net_reset();
+    gCourseTimer = 0.0f;
+    gRaceState = RACE_NONE;
+    gPlayerWinningIndex = 0;
+    for (k = 0; k < NET_MAX_PLAYERS; k++) {
+        gLapCountByPlayerId[k] = 0;
+        gGPCurrentRaceRankByPlayerId[k] = 0;
+        gPlayerPositionLUT[k] = 0;
+    }
+}
 static void session_begin(void) {
+    reset_stale_race_state();
     sRunning = 1;
     sBeganMidIteration = 1;
     sLastHostPktUs = now_us();
