@@ -275,4 +275,4 @@ unreported because `sLastReported[]` started at 0, the first check frame.
 **Verified** on two real PSP-3000s (custom firmware): two sessions with the
 host and the joiner swapped, several races and modes, the joiner having
 raced alone before: 0 DESYNC lines in either log; stalls of a few ms.
-Full report: [real-psp-adhoc-fix.md](real-psp-adhoc-fix.md).
+Full report (logs, investigation, hardware test): [real-psp-adhoc-fix.md in Sanabrea/psp_mk64_portable](https://github.com/Sanabrea/psp_mk64_portable/blob/fix-adhoc-stale-race-state/docs/real-psp-adhoc-fix.md).
