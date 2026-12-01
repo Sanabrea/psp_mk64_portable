@@ -272,6 +272,7 @@ unreported because `sLastReported[]` started at 0, the first check frame.
 - `sLastReported[]` starts at `~0`, so a mismatch at check frame 0 is reported
   too.
 
-**Verified** on two PSP-3000s (6.61 custom firmware): two sessions with the
+**Verified** on two real PSP-3000s (custom firmware): two sessions with the
 host and the joiner swapped, several races and modes, the joiner having
 raced alone before: 0 DESYNC lines in either log; stalls of a few ms.
+Full report: [real-psp-adhoc-fix.md](real-psp-adhoc-fix.md).

@@ -2,6 +2,15 @@
 
 # MK64 Portable
 
+> **About this fork (branch `fix-adhoc-stale-race-state`).** It fixes the ad
+> hoc multiplayer on **real PSPs**: in v1.7 every session ended with a DESYNC
+> in the character select whenever one console had raced before.  The fix was
+> found and verified on two PSP-3000s.  Read the full report: what was found,
+> why PPSSPP never showed it, the fix, the hardware test, the build problems
+> and how to rebuild, in **[docs/real-psp-adhoc-fix.md](docs/real-psp-adhoc-fix.md)**.
+> Download the EBOOT (no game data, bring your own ROM) from this fork's
+> [releases](https://github.com/Sanabrea/psp_mk64_portable/releases).
+
 A native PSP port of Mario Kart 64 running at 60 FPS in
 single-player races and 30 FPS in Adhoc multiplayer -- built on the
 [n64decomp/mk64](https://github.com/n64decomp/mk64) decompilation. The game's
@@ -112,7 +121,7 @@ ROM packed into the EBOOT (never share that one: it contains the game).
 
 Ad hoc fix in this branch: a session no longer ends with a DESYNC in the
 character select when one PSP had raced before hosting or joining
-(details in [docs/adhoc.md](docs/adhoc.md#fix-desync-in-the-character-select-on-real-psps-2026-12-01)).
+(full report in [docs/real-psp-adhoc-fix.md](docs/real-psp-adhoc-fix.md)).
 
 ### How the port works
 
