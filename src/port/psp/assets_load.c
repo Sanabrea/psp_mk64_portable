@@ -304,16 +304,22 @@ void port_assets_load(const char* argv0) {
     // 1. a cache from an earlier run (data/ next to the EBOOT)
     if (try_load(port_save_path("assets.bin"), err, sizeof(err))) return;
     PORT_LOG("assets: %sassets.bin: %s\n", port_save_dir(), err);
-    // 2. the player's ROM next to the EBOOT
+    // 2. the player's ROM next to the EBOOT, 3. a ROM packed into this EBOOT (personal builds)
     if (!(dir[0] && find_rom(dir, rom, sizeof(rom))) && !find_rom(port_eboot_dir(), rom, sizeof(rom))) {
-        fail_screen("No Mario Kart 64 ROM found.", "Copy your Mario Kart 64 (USA) .z64 file into the", "same folder as this EBOOT and start the game again.");
-        return;
+        extern int port_psar_has(const char* dir, const char* tag);
+        const char* edir = dir[0] ? dir : port_eboot_dir();
+        if (!port_psar_has(edir, "ROM1")) {
+            fail_screen("No Mario Kart 64 ROM found.", "Copy your Mario Kart 64 (USA) .z64 file into the", "same folder as this EBOOT and start the game again.");
+            return;
+        }
+        snprintf(rom, sizeof(rom), "psar:%s", edir);
+        PORT_LOG("assets: using the ROM inside EBOOT.PBP\n");
     }
     splash_begin(dir);
     splash_text_center(96, "First start: building the game data from your ROM");
     {
         const char* base = strrchr(rom, '/'); base = base ? base + 1 : rom;
-        splash_text_center(112, base);
+        splash_text_center(112, strncmp(rom, "psar:", 5) == 0 ? "ROM inside EBOOT.PBP" : base);
     }
     screen_progress("Reading the ROM", 0);
     if (!port_assets_generate(dir, rom, screen_progress, err, sizeof(err))) {

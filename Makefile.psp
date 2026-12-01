@@ -356,6 +356,22 @@ $(EBOOT): $(PRX) $(BUILD_DIR)/PARAM.SFO $(DATA_PSAR) $(wildcard icon/MK64-ICON0.
 	$(V)pack-pbp $@ $(BUILD_DIR)/PARAM.SFO $(PSP_EBOOT_ICON) NULL NULL $(PSP_EBOOT_PIC1) NULL $(PRX) $(DATA_PSAR)
 	@ls -lh $@
 
+# eboot-rom: a PERSONAL build with your ROM packed into the EBOOT (DATA.PSAR
+# entry ROM1), so nothing else has to be copied next to it.  Same code and
+# build id as the normal EBOOT, so both play ad hoc together.  The result
+# contains Nintendo's game: never publish or share it.
+EMBED_ROM    ?= baserom.us.z64
+DATA_PSAR_ROM := $(BUILD_DIR)/data-rom.psar
+EBOOT_ROM     := $(BUILD_DIR)/with-rom/EBOOT.PBP
+$(DATA_PSAR_ROM): $(RECIPES_BIN) tools/psp/make_psar.py $(EMBED_ROM) $(wildcard icon/MK64-PIC1.png)
+	$(V)python3 tools/psp/make_psar.py --recipes $(RECIPES_BIN) $(if $(wildcard icon/MK64-PIC1.png),--pic1 icon/MK64-PIC1.png,) --rom $(EMBED_ROM) -o $@
+$(EBOOT_ROM): $(PRX) $(BUILD_DIR)/PARAM.SFO $(DATA_PSAR_ROM) $(wildcard icon/MK64-ICON0.png icon/MK64-PIC1.png)
+	@mkdir -p $(dir $@)
+	$(V)pack-pbp $@ $(BUILD_DIR)/PARAM.SFO $(PSP_EBOOT_ICON) NULL NULL $(PSP_EBOOT_PIC1) NULL $(PRX) $(DATA_PSAR_ROM)
+	@ls -lh $@
+eboot-rom: $(EBOOT_ROM)
+.PHONY: eboot-rom
+
 # ---------------------------------------------------------------------------
 # release: clean build -> release/MK64Portable/ (EBOOT.PBP + README.txt), the
 # folder players drop into ms0:/PSP/GAME/, zipped as release/MK64Portable-<ver>.zip.

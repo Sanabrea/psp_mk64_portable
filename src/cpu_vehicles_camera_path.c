@@ -168,6 +168,10 @@ int port_bomb_net_state(void* out, int max) {
     }
     return (int) sizeof(gBombKarts);
 }
+/* Ad hoc session start: the bomb karts back to their fresh-boot zeros. */
+void port_bomb_net_reset(void) {
+    memset(gBombKarts, 0, sizeof(gBombKarts));
+}
 Collision D_80164038[NUM_BOMB_KARTS_MAX];
 struct unexpiredActors gUnexpiredActorsList[8];
 CpuItemStrategyData cpu_ItemStrategy[NUM_PLAYERS];

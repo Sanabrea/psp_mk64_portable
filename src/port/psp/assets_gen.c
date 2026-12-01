@@ -21,7 +21,9 @@ static const PortAssetPattern* sPatterns; /* set by blob_parse */
 
 /* ------------------------------------------------------------------ ROM */
 static FILE* sRom;
+static u32 sRomBase; /* file offset of ROM byte 0: 0 for a ROM file, the ROM1 entry inside EBOOT.PBP's PSAR */
 static int sRomMode; /* 0 = z64 (big-endian), 1 = v64 (byte-swapped pairs), 2 = n64 (little-endian words) */
+static FILE* psar_open_entry(const char* dir, const char* tag, u32* off, u32* size);
 
 static void fix_order(u8* b, u32 n) {
     u32 i;
@@ -39,7 +41,7 @@ static int rom_read(u32 off, u8* dst, u32 len) {
     u32 pos = a;
     while (pos < e) {
         u32 n = e - pos; if (n > sizeof(tmp)) n = sizeof(tmp);
-        fseek(sRom, pos, SEEK_SET);
+        fseek(sRom, sRomBase + pos, SEEK_SET);
         if (fread(tmp, 1, n, sRom) != n) return 0;
         fix_order(tmp, n);
         {
@@ -52,10 +54,20 @@ static int rom_read(u32 off, u8* dst, u32 len) {
     return 1;
 }
 
+/* `path` is a ROM file, or "psar:<EBOOT dir>" for a ROM packed into the
+ * EBOOT's DATA.PSAR as the ROM1 entry (personal builds, make eboot-rom). */
 int port_rom_open(const char* path, char* err, u32 errlen) {
     u8 hdr[0x40];
-    sRom = fopen(path, "rb");
+    sRomBase = 0;
+    if (strncmp(path, "psar:", 5) == 0) {
+        u32 size = 0;
+        sRom = psar_open_entry(path + 5, "ROM1", &sRomBase, &size);
+        if (sRom == NULL) { snprintf(err, errlen, "no ROM inside EBOOT.PBP"); return 0; }
+    } else {
+        sRom = fopen(path, "rb");
+    }
     if (sRom == NULL) { snprintf(err, errlen, "cannot open"); return 0; }
+    fseek(sRom, sRomBase, SEEK_SET);
     sRomMode = 0;
     if (fread(hdr, 1, 4, sRom) != 4) { snprintf(err, errlen, "unreadable"); fclose(sRom); sRom = NULL; return 0; }
     if (hdr[0] == 0x80 && hdr[1] == 0x37) sRomMode = 0;
@@ -164,6 +176,50 @@ u32 port_psar_read(const char* dir, const char* tag, u8* buf, u32 cap, char* err
     }
     snprintf(err, errlen, "%s not in EBOOT.PBP", tag);
     return 0;
+}
+
+/* Open EBOOT.PBP and find the PSAR entry `tag` without reading it: *off is
+ * its absolute file offset.  For the ROM1 entry (12 MB) that is read in
+ * place, never loaded whole.  NULL if the EBOOT has no such entry. */
+static FILE* psar_open_entry(const char* dir, const char* tag, u32* off, u32* size) {
+    char path[256];
+    const char* cands[2];
+    u32 n = 0, i;
+    if (dir && dir[0]) { snprintf(path, sizeof(path), "%sEBOOT.PBP", dir); cands[n++] = path; }
+    cands[n++] = "EBOOT.PBP";
+    for (i = 0; i < n; i++) {
+        FILE* f = fopen(cands[i], "rb");
+        u8 head[0x28], ch[12], e[12];
+        u32 psar, end, count, k;
+        if (f == NULL) continue;
+        if (fread(head, 1, sizeof(head), f) == sizeof(head) && memcmp(head, "\0PBP", 4) == 0) {
+            psar = read_le32(head + 0x24);
+            fseek(f, 0, SEEK_END); end = (u32) ftell(f);
+            fseek(f, psar, SEEK_SET);
+            if (psar != 0 && psar < end && fread(ch, 1, 12, f) == 12 && memcmp(ch, "MK64PSAR", 8) == 0) {
+                count = read_le32(ch + 8);
+                for (k = 0; k < count; k++) {
+                    fseek(f, psar + 12 + k * 12, SEEK_SET);
+                    if (fread(e, 1, 12, f) != 12) break;
+                    if (memcmp(e, tag, 4) == 0) {
+                        *off = psar + read_le32(e + 4);
+                        *size = read_le32(e + 8);
+                        if (*off + *size <= end) return f;
+                    }
+                }
+            }
+        }
+        fclose(f);
+    }
+    return NULL;
+}
+
+int port_psar_has(const char* dir, const char* tag) {
+    u32 off, size;
+    FILE* f = psar_open_entry(dir, tag, &off, &size);
+    if (f == NULL) return 0;
+    fclose(f);
+    return 1;
 }
 
 /* Load the recipe blob into `buf` (limit `cap`): from the EBOOT's PSAR, or a

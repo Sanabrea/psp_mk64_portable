@@ -19,9 +19,11 @@ def rgb565(png):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--recipes', required=True); ap.add_argument('--pic1'); ap.add_argument('-o', required=True)
+    ap.add_argument('--rom', help='personal builds only: pack this ROM as the ROM1 entry (never distribute the result)')
     a = ap.parse_args()
     entries = [(b'RCP1', open(a.recipes, 'rb').read())]
     if a.pic1: entries.append((b'PIC1', rgb565(a.pic1)))
+    if a.rom: entries.append((b'ROM1', open(a.rom, 'rb').read()))  # any byte order: the PSP detects it
     hdr_len = 8 + 4 + 12 * len(entries)
     off = (hdr_len + 15) & ~15
     table = b''; payload = b''

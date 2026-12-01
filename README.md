@@ -86,7 +86,7 @@ Pillow, and a Mario Kart 64 (USA) ROM.
 ```sh
 git clone --recursive <this repository>
 cd psp_mk64_portable
-cp /path/to/your/rom.z64 baserom.us.z64
+python3 tools/psp/rom_to_z64.py /path/to/your/rom.n64 baserom.us.z64   # any byte order; checks the SHA-1
 
 # host tools and asset extraction (once)
 gmake -C tools mio0 n64graphics displaylist_packer n64cksum tkmk00 extract_data_for_mio
@@ -104,6 +104,15 @@ gmake -f Makefile.psp release        # clean build + player README -> release/MK
 
 Run the result in PPSSPP or on a PSP exactly like a release: put a ROM next to
 `EBOOT.PBP`. The stock `Makefile` still builds the original N64 ROM.
+
+On an Apple Silicon Mac, follow [docs/building-macos.md](docs/building-macos.md):
+the prebuilt pspdev toolchain and the Homebrew libraries `psp-gcc` needs.
+It also covers `gmake -f Makefile.psp eboot-rom`, a personal build with your
+ROM packed into the EBOOT (never share that one: it contains the game).
+
+Ad hoc fix in this branch: a session no longer ends with a DESYNC in the
+character select when one PSP had raced before hosting or joining
+(details in [docs/adhoc.md](docs/adhoc.md#fix-desync-in-the-character-select-on-real-psps-2026-12-01)).
 
 ### How the port works
 
