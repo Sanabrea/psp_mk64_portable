@@ -1651,11 +1651,90 @@ void port_render_local_player(void) {
     if (D_800DC5B8 != 0) {
         func_80058C20(mode);
     }
+    /* Split screen updates the normal menu items (the GP results and points
+     * table, among others) only while drawing its LAST screen: D_8015F788
+     * counts the screens already drawn, and func_80093A5C calls the updating
+     * func_800940EC only when it is 1 (2P) or 3 (3P/4P).  Ad hoc draws one
+     * screen, so with D_8015F788 left at 0 those items never moved and a
+     * Grand Prix stopped after its first race.  This screen is the only one,
+     * so it is the last: do what the first one does (func_8009C918), then
+     * take the last screen's path.  Every machine does this once per frame. */
+    func_8009C918();
+    D_8015F788 = gActiveScreenMode == SCREEN_MODE_3P_4P_SPLITSCREEN ? 3 : 1;
     func_80093A5C(mode);
+    D_8015F788 = 0;
+    func_802A3730(&sView); /* func_800940EC left the viewport on the split-screen rectangle */
     if (D_800DC5B8 != 0) {
         render_hud(mode);
     }
     sNetPathCounter = sView.pathCounter;
+}
+
+/* The draw code is not read-only.  For each screen it draws, it also updates
+ * the players it sees: the per-screen visibility bits in Player.unk_002 and
+ * the particle effects (dust, sparks, stars: render_actor_bonk_particles,
+ * for one, advances particlePool3[].green).  The race logic then reads those
+ * particles back when it places new ones, and that placement draws from the
+ * shared random number generator.  On one console the split screen draws
+ * every screen, so the result is the same each time.  Ad hoc drew only the
+ * local screen, so the host updated what screen 1 sees and the joiner what
+ * screen 2 sees: the players and the seed drifted apart and the race ended
+ * with DESYNC (seen on real PSP-3000s on Luigi Raceway, where the drift
+ * reached the RNG about 6-15 s into the race; docs/adhoc.md).
+ *
+ * So every machine runs the draw code of every screen, in the order the
+ * split screen uses: the local screen for real, full screen, and the others
+ * into the display list and then rewound, so nothing of them reaches the GE.
+ * The rewound screens take the first-screen path in func_80093A5C (draw the
+ * menu items, do not update them); port_render_local_player() does the one
+ * update per frame. */
+static void net_draw_discarded(void (*draw)(void)) {
+    Gfx* head = gDisplayListHead;
+    s32 screens = D_8015F788;
+    D_8015F788 = 0;
+    draw();
+    D_8015F788 = screens;
+    gDisplayListHead = head;
+}
+
+void port_render_net_screens(void) {
+    void (*order[4])(void);
+    s32 count, i, slot = port_net_local_slot();
+    s32 screenOf[4];
+
+    if (gActiveScreenMode == SCREEN_MODE_3P_4P_SPLITSCREEN) {
+        void (*fn[4])(void) = { render_player_one_3p_4p_screen, render_player_two_3p_4p_screen,
+                                render_player_three_3p_4p_screen, render_player_four_3p_4p_screen };
+        /* main.c's order: the leading player's screen last */
+        static const s8 orders[4][4] = { { 1, 2, 3, 0 }, { 0, 2, 3, 1 }, { 0, 1, 3, 2 }, { 0, 1, 2, 3 } };
+        s32 w = gPlayerWinningIndex >= 0 && gPlayerWinningIndex < 3 ? gPlayerWinningIndex : 3;
+        count = 4;
+        for (i = 0; i < 4; i++) {
+            screenOf[i] = orders[w][i];
+            order[i] = fn[screenOf[i]];
+        }
+    } else {
+        void (*fn[2])(void);
+        if (gActiveScreenMode == SCREEN_MODE_2P_SPLITSCREEN_VERTICAL) {
+            fn[0] = render_player_one_2p_screen_vertical;
+            fn[1] = render_player_two_2p_screen_vertical;
+        } else {
+            fn[0] = render_player_one_2p_screen_horizontal;
+            fn[1] = render_player_two_2p_screen_horizontal;
+        }
+        count = 2;
+        screenOf[0] = gPlayerWinningIndex == 0 ? 1 : 0;
+        screenOf[1] = gPlayerWinningIndex == 0 ? 0 : 1;
+        order[0] = fn[screenOf[0]];
+        order[1] = fn[screenOf[1]];
+    }
+    for (i = 0; i < count; i++) {
+        if (screenOf[i] == slot) {
+            port_render_local_player();
+        } else {
+            net_draw_discarded(order[i]);
+        }
+    }
 }
 
 /* After init_hud(): the local player's HUD at full-screen positions.  The

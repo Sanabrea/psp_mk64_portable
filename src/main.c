@@ -876,7 +876,7 @@ port_second_half:
             D_8015F788 = 0;
 #ifdef PORT_NET
             if (port_net_active()) {
-                port_render_local_player(); // ad hoc: this machine's player, full screen
+                port_render_net_screens(); // ad hoc: this machine's player full screen, the others discarded
             } else
 #endif
             if (gPlayerWinningIndex == 0) {
@@ -927,7 +927,7 @@ port_second_half:
             D_8015F788 = 0;
 #ifdef PORT_NET
             if (port_net_active()) {
-                port_render_local_player(); // ad hoc: this machine's player, full screen
+                port_render_net_screens(); // ad hoc: this machine's player full screen, the others discarded
             } else
 #endif
             if (gPlayerWinningIndex == 0) {
@@ -1004,7 +1004,7 @@ port_second_half:
             D_8015F788 = 0;
 #ifdef PORT_NET
             if (port_net_active()) {
-                port_render_local_player(); // ad hoc: this machine's player, full screen
+                port_render_net_screens(); // ad hoc: this machine's player full screen, the others discarded
             } else
 #endif
             if (gPlayerWinningIndex == 0) {

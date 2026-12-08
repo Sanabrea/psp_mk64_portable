@@ -78,6 +78,7 @@ void port_local_pad(OSContPad* pad);
 /* Game side (skybox_and_splitscreen.c): draw the local slot's camera full screen
  * in the single-player layout; install its HUD coordinates after init_hud(). */
 void port_render_local_player(void);
+void port_render_net_screens(void); /* every screen's draw code, only the local one shown */
 void port_net_hud_layout(void);
 
 #endif
