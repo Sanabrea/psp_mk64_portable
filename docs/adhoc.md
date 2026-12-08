@@ -276,3 +276,50 @@ unreported because `sLastReported[]` started at 0, the first check frame.
 host and the joiner swapped, several races and modes, the joiner having
 raced alone before: 0 DESYNC lines in either log; stalls of a few ms.
 Full report (logs, investigation, hardware test): [real-psp-adhoc-fix.md in Sanabrea/psp_mk64_portable](https://github.com/Sanabrea/psp_mk64_portable/blob/fix-adhoc-stale-race-state/docs/real-psp-adhoc-fix.md).
+
+## Fix: the Grand Prix stopped after the first race (2026-12-08)
+
+**Symptom.** On real PSP-3000s, a 2-player Grand Prix showed no results board
+after its first race, so the cup could not go on.  Versus was fine.
+
+**Cause.** After `RACE_DONE`, a 2-player Grand Prix stays in a split-screen
+mode (`func_8028E678`) and lets the menu items run the board
+(`MENU_ITEM_TYPE_0AA`, `0AB`, then `D_8015F894 = 4` for the next race).  The
+split screen updates menu items only while drawing its last screen:
+`func_80093A5C` calls the updating `func_800940EC` when `D_8015F788` (screens
+drawn so far) is 1, or 3 in 3P/4P.  Ad hoc draws one screen with
+`D_8015F788` at 0, so the items were drawn but never updated.  Versus escaped
+because it switches to the 1P screen mode first.
+
+**Fix** (`src/racing/skybox_and_splitscreen.c`): `port_render_local_player()`
+runs `func_8009C918()`, sets `D_8015F788` to the last-screen value around
+`func_80093A5C()`, then resets it and restores its viewport.  One menu update
+per frame on every machine; the speed-up button reads `gControllerFive`, the
+merged lockstep inputs.
+
+## Fix: DESYNC in the middle of a race (2026-12-08)
+
+**Symptom.** On real PSP-3000s, races on Luigi Raceway ended 6-15 s after the
+start with `differs in: players seed`.
+
+**Cause.** The draw code changes game state.  For the screen it draws it sets
+the visibility bits in `Player.unk_002` (`func_8001F9E4`) and advances
+particle state (for example `render_actor_bonk_particles` adds to
+`particlePool3[].green`).  The race logic reads the particles back when it
+places new ones, and that placement draws from `random_int()`.  The split
+screen draws every screen on one console, so it is consistent; ad hoc drew only
+the local screen, so each machine updated different players.  The `PDUMP`
+lines at frame 600 already differed in exactly those fields while positions
+and seed were still equal.
+
+**Fix** (`port_render_net_screens()` in `src/racing/skybox_and_splitscreen.c`,
+called from the race loops in `src/main.c`): every machine runs the draw code
+of every screen in main.c's split-screen order.  The local screen is drawn for
+real, full screen; the others run their original split-screen function into the
+display list, which is then rewound, with `D_8015F788 = 0` so they only draw
+the menu items.  CPU cost: one display list per screen, only one of them drawn.
+
+**Verified** on two PSP-3000s: a 2-player Grand Prix in the Mushroom Cup
+(Luigi Raceway first), reported working by the tester.  3P/4P untested on
+hardware.  Full report: [real-psp-adhoc-fix.md in the fork](https://github.com/Sanabrea/psp_mk64_portable/blob/fix-adhoc-stale-race-state/docs/real-psp-adhoc-fix.md),
+sections 9 and 10.
