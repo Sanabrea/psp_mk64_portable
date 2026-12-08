@@ -2,12 +2,20 @@
 
 # MK64 Portable
 
-> **About this fork (branch `fix-adhoc-stale-race-state`).** It fixes the ad
-> hoc multiplayer on **real PSPs**: in v1.7 every session ended with a DESYNC
-> in the character select whenever one console had raced before.  The fix was
-> found and verified on two PSP-3000s.  Read the full report: what was found,
-> why PPSSPP never showed it, the fix, the hardware test, the build problems
-> and how to rebuild, in **[docs/real-psp-adhoc-fix.md](docs/real-psp-adhoc-fix.md)**.
+> **About this fork (branch `fix-adhoc-stale-race-state`).** It fixes three
+> bugs in the ad hoc multiplayer on **real PSPs**, found and verified on two
+> PSP-3000s:
+>
+> 1. Every session ended with a DESYNC in the character select whenever one
+>    console had raced before.
+> 2. A 2-player Grand Prix stopped after its first race (no results board).
+> 3. Races ended with a DESYNC after a few seconds on some courses (Luigi
+>    Raceway), because the draw code changes the game state and each PSP drew
+>    only its own screen.
+>
+> Read the full report: what was found, why PPSSPP never showed it, the
+> fixes, the hardware tests, the build problems and how to rebuild, in
+> **[docs/real-psp-adhoc-fix.md](docs/real-psp-adhoc-fix.md)**.
 > Download the EBOOT (no game data, bring your own ROM) from this fork's
 > [releases](https://github.com/Sanabrea/psp_mk64_portable/releases).
 
